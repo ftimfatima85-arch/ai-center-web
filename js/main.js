@@ -235,6 +235,37 @@ function initNewsCarousel() {
     }
   }, { passive: true });
 
+
+  // Mouse-drag swipe support (desktop)
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragDelta  = 0;
+  track.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    dragStartX = e.clientX;
+    dragDelta  = 0;
+    track.style.cursor = 'grabbing';
+    isAutoPlay = false;
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    dragDelta = e.clientX - dragStartX;
+    const card = track.querySelector('.news-card');
+    const cardWidth = card ? card.offsetWidth + 26 : 0;
+    track.style.transform = `translateX(${-(currentIndex * cardWidth) + dragDelta}px)`;
+  });
+  document.addEventListener('mouseup', () => {
+    if (!isDragging) return;
+    isDragging = false;
+    track.style.cursor = 'grab';
+    if (dragDelta < -50) moveNext();
+    else if (dragDelta > 50) movePrev();
+    else updateCarousel();
+    isAutoPlay = true;
+  });
+  track.style.cursor = 'grab';
+  track.addEventListener('dragstart', e => e.preventDefault());
+
   window.addEventListener("resize", updateCarousel);
 }
 
@@ -426,3 +457,162 @@ function initAdminPanel() {
     `).join("");
   }
 }
+
+/* --------------------------------------------------------------------------
+   SERVICE CARD MODAL – click a card to see details inline
+-------------------------------------------------------------------------- */
+function initServiceCardModal() {
+  // Service card data
+  const serviceDetails = [
+    {
+      id: 'ai-strategy',
+      icon: 'fa-chess-king',
+      title: 'AI Strategy, Governance & Digital Transformation',
+      fullDesc: `We work with government ministries and private institutions to design national AI strategies,
+        establish regulatory frameworks for digital policy, and ensure ethical technology governance.
+        Our advisory team delivers roadmaps, policy briefs, and change-management programs that align
+        AI adoption with national development goals.`,
+      highlights: ['National AI Policy Design', 'Digital Governance Frameworks', 'Ethical AI Audits', 'Institutional Change Management']
+    },
+    {
+      id: 'ai-research',
+      icon: 'fa-database',
+      title: 'Applied AI Research, Data Systems & MERL',
+      fullDesc: `We advance evidence-based decision-making through machine learning research, regional dataset
+        collection, and robust performance analytics across development programs.
+        Our MERL (Monitoring, Evaluation, Research & Learning) teams embed AI tools to track impact
+        and drive data-driven programming.`,
+      highlights: ['Machine Learning Research', 'Regional Dataset Collection', 'Performance Analytics', 'MERL Systems Integration']
+    },
+    {
+      id: 'ai-implementation',
+      icon: 'fa-layer-group',
+      title: 'Intelligent Program Design & Implementation',
+      fullDesc: `We co-design and deploy high-impact digital public infrastructure, enterprise automation
+        platforms, and technology solutions built for the Horn of Africa context.
+        From workflow digitization to AI-powered service delivery, we bridge concept and execution.`,
+      highlights: ['Digital Public Infrastructure', 'Enterprise Automation', 'AI Service Delivery', 'Technology Solutions']
+    },
+    {
+      id: 'ai-talent',
+      icon: 'fa-users',
+      title: 'Human Capital & AI Talent Acceleration',
+      fullDesc: `We train students, university graduates, and professionals with world-class machine learning,
+        cloud systems, and technical leadership skills. Our programs include bootcamps, certified courses,
+        mentorship, and job-placement pipelines tailored to Somalia's growing tech economy.`,
+      highlights: ['ML & Cloud Bootcamps', 'Certified AI Courses', 'Mentorship Programs', 'Job Placement Pipelines']
+    },
+    {
+      id: 'ai-entrepreneurship',
+      icon: 'fa-rocket',
+      title: 'Youth Tech Skills, Startups & Entrepreneurship',
+      fullDesc: `We empower young innovators, incubate student-led tech startups, and build sustainable
+        career pathways in software and emerging technology. Our innovation hubs provide workspace,
+        funding access, mentorship, and market-linkage support for the next generation of entrepreneurs.`,
+      highlights: ['Tech Incubation', 'Startup Mentorship', 'Innovation Hubs', 'Funding Access Support']
+    },
+    {
+      id: 'ai-enterprise',
+      icon: 'fa-building',
+      title: 'Enterprise Modernization & Private Sector AI',
+      fullDesc: `We accelerate commercial business growth by integrating intelligent customer automation,
+        data pipelines, and modern IT systems into existing enterprise operations.
+        From CRM automation to AI-powered analytics dashboards, we deliver measurable ROI.`,
+      highlights: ['Intelligent Automation', 'Data Pipelines', 'CRM & ERP Integration', 'AI Analytics Dashboards']
+    },
+    {
+      id: 'ai-mega-projects',
+      icon: 'fa-diagram-project',
+      title: 'Digital Mega-Projects & Investment Development',
+      fullDesc: `We design, structure, and deliver large-scale, complex digital initiatives and productive
+        mega-projects that attract investment and catalyze national digital transformation.
+        Our project management expertise spans feasibility, design, procurement, and delivery.`,
+      highlights: ['Large-Scale Project Design', 'Investment Structuring', 'Feasibility Studies', 'Procurement & Delivery']
+    }
+  ];
+
+  // Build modal HTML
+  const modal = document.createElement('div');
+  modal.id = 'serviceModal';
+  modal.style.cssText = `
+    display:none; position:fixed; inset:0; z-index:9000;
+    background:rgba(11,37,74,0.72); backdrop-filter:blur(4px);
+    align-items:center; justify-content:center; padding:20px;
+  `;
+  modal.innerHTML = `
+    <div id="serviceModalBox" style="
+      background:#fff; border-radius:20px; max-width:620px; width:100%;
+      max-height:90vh; overflow-y:auto; position:relative;
+      box-shadow:0 24px 64px rgba(11,37,74,0.32); animation:fadeInUp .3s ease;
+    ">
+      <button id="serviceModalClose" aria-label="Close" style="
+        position:absolute; top:18px; right:18px; background:#F1F5F9;
+        border:none; border-radius:50%; width:38px; height:38px; cursor:pointer;
+        font-size:1.1rem; color:#334155; display:flex; align-items:center; justify-content:center;
+      "><i class="fa-solid fa-xmark"></i></button>
+      <div id="serviceModalContent" style="padding:40px 36px 36px;"></div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const closeBtn = document.getElementById('serviceModalClose');
+  closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+  function closeModal() {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+
+  function openModal(detail) {
+    const content = document.getElementById('serviceModalContent');
+    content.innerHTML = `
+      <div style="display:flex; align-items:center; gap:14px; margin-bottom:22px;">
+        <div style="width:52px; height:52px; border-radius:14px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+          <i class="fa-solid ${detail.icon}" style="color:#0B63CE; font-size:1.4rem;"></i>
+        </div>
+        <h2 style="font-family:var(--font-heading,Poppins,sans-serif); font-size:1.25rem; color:#0B254A; margin:0; line-height:1.3;">${detail.title}</h2>
+      </div>
+      <p style="color:#475569; font-size:1rem; line-height:1.75; margin-bottom:28px;">${detail.fullDesc}</p>
+      <div style="background:#F8FAFC; border-radius:14px; padding:20px;">
+        <h4 style="font-size:0.85rem; font-weight:700; color:#0B63CE; letter-spacing:.06em; text-transform:uppercase; margin:0 0 14px;">Key Services</h4>
+        <ul style="list-style:none; padding:0; margin:0; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          ${detail.highlights.map(h => `
+            <li style="display:flex; align-items:center; gap:8px; color:#334155; font-size:0.93rem;">
+              <i class="fa-solid fa-check-circle" style="color:#0B63CE; flex-shrink:0;"></i> ${h}
+            </li>`).join('')}
+        </ul>
+      </div>
+      <div style="margin-top:24px; display:flex; gap:12px; flex-wrap:wrap;">
+        <a href="services.html#${detail.id}" class="btn btn-baby-blue" style="text-decoration:none; font-size:0.9rem;">
+          <i class="fa-solid fa-arrow-right"></i> Full Details
+        </a>
+        <a href="contact.html" class="btn" style="background:#F1F5F9; color:#0B254A; text-decoration:none; font-size:0.9rem;">
+          <i class="fa-solid fa-envelope"></i> Contact Us
+        </a>
+      </div>
+    `;
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+
+  // Attach to service cards
+  const cards = document.querySelectorAll('.service-split-card');
+  cards.forEach((card, idx) => {
+    const detail = serviceDetails[idx];
+    if (!detail) return;
+    // Override the onclick to show modal instead of navigating
+    card.setAttribute('onclick', '');
+    card.addEventListener('click', (e) => {
+      // Allow "Learn more" links to still navigate
+      if (e.target.closest('.service-learn-btn')) return;
+      openModal(detail);
+    });
+    card.style.cursor = 'pointer';
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initServiceCardModal();
+});
